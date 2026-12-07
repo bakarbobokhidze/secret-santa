@@ -4,16 +4,16 @@ service cloud.firestore {
     // DEVELOPMENT ONLY. Browser PIN checking is not authentication.
     // Public document reads expose PINs and matches. Do not use for a private live event.
     function validId(id) {
-      return id in ['player-1','player-2','player-3','player-4','player-5',
-                    'player-6','player-7','player-8','player-9','player-10'];
+      return id in ['player-1','player-2','player-3','player-4',
+                    'player-5','player-6','player-7','player-8','player-9'];
     }
     function expectedName(id) {
       let names = {
         'player-1': 'ბაქარ ბობოხიძე', 'player-2': 'დავით ქართველიშვილი',
         'player-3': 'გიორგი ტყეშელაშვილი', 'player-4': 'საბა ჭაბუკიანი',
-        'player-5': 'რეზი აბზიანიძე', 'player-6': 'გიორგი ჯანგიანი',
-        'player-7': 'გიორგი რიჟამაძე', 'player-8': 'თიკო ჯუღელი',
-        'player-9': 'ლიკა სვანიძე', 'player-10': 'ანა სინაურიძე'
+        player-5': 'გიორგი ჯანგიანი',
+        'player-6': 'გიორგი რიჟამაძე', 'player-7': 'თიკო ჯუღელი',
+        'player-8': 'ლიკა სვანიძე', 'player-9': 'ანა სინაურიძე'
       };
       return names[id];
     }
