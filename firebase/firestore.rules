@@ -1,0 +1,65 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // DEVELOPMENT ONLY. Browser PIN checking is not authentication.
+    // Public document reads expose PINs and matches. Do not use for a private live event.
+    function validId(id) {
+      return id in ['player-1','player-2','player-3','player-4','player-5',
+                    'player-6','player-7','player-8','player-9','player-10'];
+    }
+    function expectedName(id) {
+      let names = {
+        'player-1': 'ბაქარ ბობოხიძე', 'player-2': 'დავით ქართველიშვილი',
+        'player-3': 'გიორგი ტყეშელაშვილი', 'player-4': 'საბა ჭაბუკიანი',
+        'player-5': 'რეზი აბზიანიძე', 'player-6': 'გიორგი ჯანგიანი',
+        'player-7': 'გიორგი რიჟამაძე', 'player-8': 'თიკო ჯუღელი',
+        'player-9': 'ლიკა სვანიძე', 'player-10': 'ანა სინაურიძე'
+      };
+      return names[id];
+    }
+    function validShape(d, id) {
+      return d.keys().hasAll(['id','name','pinCode','hasSpun','isReceived','assignedToId','assignedToName','giftIdea'])
+        && d.keys().hasOnly(['id','name','pinCode','hasSpun','isReceived','assignedToId','assignedToName','giftIdea'])
+        && d.id == id && d.name == expectedName(id)
+        && d.pinCode is string && d.hasSpun is bool && d.isReceived is bool
+        && d.giftIdea is string && d.giftIdea.size() <= 500
+        && (d.assignedToId == null || d.assignedToId is string)
+        && (d.assignedToName == null || d.assignedToName is string);
+    }
+    function playerDraw(id) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let recipient = after.assignedToId;
+      return before.hasSpun == false && after.hasSpun == true
+        && before.assignedToId == null && before.assignedToName == null
+        && after.diff(before).affectedKeys().hasOnly(['hasSpun','pinCode','assignedToId','assignedToName'])
+        && after.pinCode != before.pinCode && after.pinCode.size() >= 20
+        && recipient is string && validId(recipient) && recipient != id
+        && after.assignedToName == expectedName(recipient)
+        && get(/databases/$(database)/documents/participants/$(recipient)).data.isReceived == false
+        && getAfter(/databases/$(database)/documents/participants/$(recipient)).data.isReceived == true
+        && getAfter(/databases/$(database)/documents/participants/$(recipient)).data.pinCode
+           == get(/databases/$(database)/documents/participants/$(recipient)).data.pinCode;
+    }
+    function recipientDraw() {
+      return resource.data.isReceived == false && request.resource.data.isReceived == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isReceived']);
+    }
+    function giftEdit() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['giftIdea']);
+    }
+    match /participants/{id} {
+      allow read: if true;
+      allow create: if validId(id) && validShape(request.resource.data, id)
+        && request.resource.data.pinCode.matches('^[1-9][0-9]{3}$')
+        && request.resource.data.hasSpun == false && request.resource.data.isReceived == false
+        && request.resource.data.assignedToId == null && request.resource.data.assignedToName == null
+        && request.resource.data.giftIdea == '';
+      // Player and recipient writes are both accepted in the app's transaction.
+      // Recipient name/PIN and player name are immutable because of diff checks.
+      allow update: if validId(id) && validShape(request.resource.data, id)
+        && (playerDraw(id) || recipientDraw() || giftEdit());
+      allow delete: if false;
+    }
+  }
+}
